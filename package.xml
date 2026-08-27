@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
+
+  <name>freecad2urdf</name>
+  <description>A FreeCAD workbench to build a robot description (links, joints, collisions, materials, inertias) from an assembly and export it to URDF with Collada meshes.</description>
+  <version>0.1.0</version>
+  <date>2026-08-19</date>
+  <maintainer email="velaenator@gmail.com">Pablo Vela</maintainer>
+  <url type="repository" branch="master">https://github.com/pvela2017/freecad2urdf</url>
+  <url type="readme">https://github.com/pvela2017/freecad2urdf/blob/master/README.md</url>
+  <icon>freecad/freecad2urdf/resources/icons/robot.svg</icon>
+
+  <freecadmin>1.0.0</freecadmin>
+
+  <content>
+    <workbench>
+      <classname>Freecad2UrdfWorkbench</classname>
+      <subdirectory>freecad/freecad2urdf</subdirectory>
+      <pythonmin>3.11</pythonmin>
+    </workbench>
+  </content>
+
+</package>

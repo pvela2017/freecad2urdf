@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# FreeCAD
+*.FCStd1
+*.FCBak
+
+# Manual FreeCAD integration test output (see test/manual/README.md)
+test/manual/*_result.txt
+test/manual/*.FCStd
+test/manual/_phase3_6_check_out/
+test/manual/_ros_package_export_check_out/
+
+# OS / editor cruft
+.DS_Store
+*.swp

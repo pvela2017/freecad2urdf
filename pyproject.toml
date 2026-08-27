@@ -1,0 +1,16 @@
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["test"]
+# test/manual/ holds standalone FreeCAD-interpreter scripts, not pytest tests
+# (see test/manual/README.md) - excluded defensively in case a future one's
+# name ever matches pytest's test_*.py/*_test.py discovery pattern, since one
+# of them calls os._exit() at import time, which would kill the pytest process
+# outright if it were ever collected.
+norecursedirs = ["test/manual"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
