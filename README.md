@@ -99,7 +99,7 @@ own install:
 2. **Edit → Preferences → Addon Manager**.
 3. Go to the **Custom repositories** section.
 4. Click **+** and enter the repository URL
-   `https://github.com/pvela2017/freecad2urdf`, branch `master`.
+   `https://github.com/pvela2017/freecad2urdf`, branch `main`.
 5. Click **OK** to save.
 6. Open **Tools → Addon Manager**, search for **freecad2urdf**, and click **Install**.
 7. Restart FreeCAD and select **freecad2urdf** from the workbench dropdown.
