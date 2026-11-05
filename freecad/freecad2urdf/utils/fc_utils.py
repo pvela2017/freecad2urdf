@@ -151,11 +151,96 @@ def global_placement(obj: DocumentObject) -> fc.Placement:
     """Return `obj`'s placement in global/document coordinates.
 
     Uses `getGlobalPlacement()` when available (correct for an object nested
-    inside a group/body with its own placement); falls back to the plain
-    `Placement` property for objects that don't have it.
+    inside a group/body with its own placement). Objects without it (notably
+    `App::Link`, e.g. a part instance inside an Assembly) are resolved through
+    their same-document `Parents` path instead, so a link nested in a
+    placed Assembly still gets that Assembly's transform. Falls back to the
+    plain `Placement` property (or identity) otherwise.
     """
     getter = getattr(obj, 'getGlobalPlacement', None)
-    return getter() if getter is not None else obj.Placement
+    if getter is not None:
+        return getter()
+    for root, path in getattr(obj, 'Parents', None) or []:
+        if root.Document == obj.Document and path:
+            return root.getSubObject(path, retType=3)
+    return getattr(obj, 'Placement', None) or fc.Placement()
+
+
+def split_xlink(value: Any) -> tuple[DocumentObject | None, str]:
+    """Split an `App::PropertyXLink` value into `(object, subname)`.
+
+    An XLink reads back as a plain object when assigned one, but as an
+    `(object, subname)` tuple (or `(object, [subnames])`) when it was
+    assigned through a sub-object path - which is exactly what FreeCAD
+    stores when the user picks e.g. an LCS living *inside* a part that's
+    instanced into an Assembly: `(Assembly, 'trailer_body001.LCS.')`.
+    Returns `(None, '')` for an unset link.
+    """
+    if value is None:
+        return None, ''
+    if isinstance(value, (tuple, list)):
+        obj = value[0] if value else None
+        sub = value[1] if len(value) > 1 else ''
+        if isinstance(sub, (tuple, list)):
+            sub = sub[0] if sub else ''
+        return obj, sub or ''
+    return value, ''
+
+
+def xlink_object(value: Any) -> DocumentObject | None:
+    """Return the leaf document object an XLink value points at.
+
+    For `(Assembly, 'trailer_body001.LCS.')` that's the LCS itself (in the
+    part's own document); for a plain object, the object unchanged.
+    """
+    obj, sub = split_xlink(value)
+    if obj is None or not sub:
+        return obj
+    return obj.getSubObject(sub, retType=1)
+
+
+def xlink_global_placement(value: Any) -> fc.Placement | None:
+    """Return the global placement of whatever an XLink value points at.
+
+    Sub-object paths are resolved through every container/`App::Link`
+    along the way (`getSubObject(..., retType=3)`), so an LCS defined in a
+    part document and reached through that part's `App::Link` instance in
+    the Assembly gets its *assembly* placement, not the one it has inside
+    its own part document. Returns None for an unset link.
+    """
+    obj, sub = split_xlink(value)
+    if obj is None:
+        return None
+    if not sub:
+        return global_placement(obj)
+    # getSubObject() already includes `obj`'s own Placement; prepend only
+    # whatever places `obj` itself in the document.
+    own = getattr(obj, 'Placement', None) or fc.Placement()
+    parent = global_placement(obj).multiply(own.inverse())
+    return parent.multiply(obj.getSubObject(sub, retType=3))
+
+
+def xlink_global_shape(value: Any) -> Any:
+    """Return a copy of the shape an XLink value points at, in global coordinates.
+
+    Uses `Part.getShape()`, which follows `App::Link`s and sub-object
+    paths and bakes in their transforms, then prepends whatever places the
+    path's root object in the document. Returns None if there's no
+    (non-null) shape.
+    """
+    import Part
+
+    obj, sub = split_xlink(value)
+    if obj is None:
+        return None
+    shape = Part.getShape(obj, sub, needSubElement=False, transform=True)
+    if shape is None or shape.isNull():
+        return None
+    shape = shape.copy()
+    own = getattr(obj, 'Placement', None) or fc.Placement()
+    parent = global_placement(obj).multiply(own.inverse())
+    shape.Placement = parent.multiply(shape.Placement)
+    return shape
 
 
 def active_document() -> DocumentObject:

@@ -16,6 +16,7 @@ from typing import Any
 
 import FreeCAD as fc
 
+from ..utils.fc_utils import xlink_global_shape
 from ..utils.material_utils import density_kg_per_m3
 from .pure import (
     InertiaComponents,
@@ -102,10 +103,11 @@ def compute_link_inertia(link: DocumentObject) -> None:
     """
     if link.SkipInertiaCalc:
         return
-    if link.Visual is None or not hasattr(link.Visual, 'Shape'):
+    # Resolved through the XLink path (if any) in global coordinates, so the
+    # center of mass is right even for a part instanced via `App::Link`.
+    shape = xlink_global_shape(link.Visual)
+    if shape is None:
         raise ValueError(f'Link "{link.Label}" has no Visual with a solid shape.')
-
-    shape = link.Visual.Shape
     volume_m3 = shape.Volume * _MM3_TO_M3
     unit_density_components = _unit_density_components_m5(shape)
 

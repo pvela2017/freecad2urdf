@@ -32,7 +32,7 @@ from ..urdf.model import (
 )
 from ..urdf.ros_package import mesh_uri
 from ..urdf.validators import validate
-from ..utils.fc_utils import global_placement
+from ..utils.fc_utils import global_placement, xlink_global_placement, xlink_object
 from ..utils.naming import urdf_safe_name
 from .dae_exporter import export_mesh
 
@@ -65,14 +65,20 @@ def _relative_pose(reference: fc.Placement, target: fc.Placement) -> Pose:
     return _placement_to_pose(reference.inverse().multiply(target))
 
 
-def _primitive_geometry(obj: DocumentObject) -> tuple[Geometry, fc.Placement] | None:
+def _primitive_geometry(value: Any) -> tuple[Geometry, fc.Placement] | None:
     """Return `(Geometry, local_offset)` for a `Part::Box/Cylinder/Sphere`, or None otherwise.
+
+    `value` is a `Link.Visual`/`Link.Collision` XLink value: a plain object,
+    or an `(object, subname)` path whose leaf is the primitive.
 
     URDF's box/cylinder/sphere primitives are centered on their `<origin>`;
     FreeCAD's `Part::Box`/`Part::Cylinder` are anchored at a corner/base
     instead, so `local_offset` (in the object's own local frame) is the
     extra translation needed to reconcile the two conventions.
     """
+    obj = xlink_object(value)
+    if obj is None:
+        return None
     if obj.TypeId == 'Part::Box':
         length, width, height = obj.Length.Value, obj.Width.Value, obj.Height.Value
         offset = fc.Placement(fc.Vector(length, width, height) * 0.5, fc.Rotation())
@@ -87,7 +93,7 @@ def _primitive_geometry(obj: DocumentObject) -> tuple[Geometry, fc.Placement] | 
 
 
 def _export_geometry(
-        obj: DocumentObject,
+        obj: Any,
         link_placement: fc.Placement,
         meshes_dir: str,
         mesh_basename: str,
@@ -115,7 +121,7 @@ def _export_geometry(
     primitive = _primitive_geometry(obj)
     if primitive is not None:
         geometry, local_offset = primitive
-        world_placement = global_placement(obj).multiply(local_offset)
+        world_placement = xlink_global_placement(obj).multiply(local_offset)
         return geometry, _relative_pose(link_placement, world_placement)
 
     os.makedirs(meshes_dir, exist_ok=True)
@@ -126,7 +132,8 @@ def _export_geometry(
     mesh_uri_path = f'{mesh_path_prefix}{mesh_basename}.dae'
     geometry = Mesh(filename=mesh_uri(mesh_uri_style, ros_package, mesh_uri_path))
     mesh_origin_placement = (
-        mesh_reference_placement if mesh_reference_placement is not None else global_placement(obj)
+        mesh_reference_placement if mesh_reference_placement is not None
+        else xlink_global_placement(obj)
     )
     origin = _relative_pose(link_placement, mesh_origin_placement)
     return geometry, origin
@@ -150,7 +157,10 @@ def _build_link(
     # point rather than the geometry's native modeling origin. Links with no
     # Origin set fall back to the previous behavior (mesh in its own local
     # frame) - see _export_geometry()'s docstring.
-    mesh_reference_placement = global_placement(link.Origin) if link.Origin is not None else None
+    # `Origin` may be an `(Assembly, 'part_link.LCS.')` sub-object path (an
+    # LCS defined inside a part, picked through the Assembly) - resolved
+    # through that path so it lands in assembly coordinates.
+    mesh_reference_placement = xlink_global_placement(link.Origin)
 
     visual = None
     if link.Visual is not None:

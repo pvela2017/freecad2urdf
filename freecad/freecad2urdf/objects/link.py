@@ -44,9 +44,9 @@ from ..utils.fc_utils import (
     ProxyBase,
     add_property,
     get_container,
-    global_placement,
     is_joint,
     is_robot,
+    xlink_global_placement,
 )
 
 DocumentObject = Any
@@ -204,9 +204,10 @@ class Link(ProxyBase):
         Clearing `Origin` (setting it to None) intentionally does nothing
         here - it must not reset/erase `Placement`.
         """
-        if obj.Origin is None:
+        placement = xlink_global_placement(obj.Origin)
+        if placement is None:
             return
-        obj.Placement = global_placement(obj.Origin)
+        obj.Placement = placement
 
 
 class ViewProviderLink:

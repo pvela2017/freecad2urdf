@@ -18,7 +18,7 @@ import FreeCAD as fc
 import FreeCADGui as fcgui
 
 from ..resources import icon_path
-from ..utils.fc_utils import recompute_robot_objects
+from ..utils.fc_utils import recompute_robot_objects, xlink_object
 from ..utils.placement_utils import resolve_link_placements
 from ._selection import report_error, selected_joints, selected_objects
 
@@ -127,7 +127,10 @@ def set_joint_origin(robot_joint: DocumentObject, assembly_joint: DocumentObject
     # `setJointConnectors()`).
     ref2_obj = assembly_joint.Reference2[0]
     candidates = [
-        candidate for candidate in (child_link.Visual, child_link.Collision, child_link.Origin)
+        candidate for candidate in (
+            xlink_object(value)
+            for value in (child_link.Visual, child_link.Collision, child_link.Origin)
+        )
         if candidate is not None
     ]
     matched = any(

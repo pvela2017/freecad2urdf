@@ -16,7 +16,7 @@ from typing import Any
 import FreeCAD as fc
 import FreeCADGui as fcgui
 
-from ..utils.fc_utils import global_placement, is_link
+from ..utils.fc_utils import is_link, xlink_global_placement, xlink_object
 from ._selection import document_robot, report_error
 
 DocumentObject = Any
@@ -31,18 +31,31 @@ def resolve_anchor_point(action_label: str) -> fc.Vector | None:
     picked whole, an ambiguous/non-vertex sub-element, etc.).
     """
     error = f'Collision {action_label}: select exactly one vertex or coordinate-system object.'
-    selection = fcgui.Selection.getSelectionEx()
+    # resolve=0: keep the full selection path from the top-level object
+    # (e.g. `Assembly` + 'trailer_body001.LCS.') instead of resolving it to
+    # the leaf object. The resolved leaf of an LCS defined inside a part
+    # lives in that part's own document, so its placement there ignores the
+    # App::Link instance that positions the part in the Assembly - the
+    # primitive then lands somewhere unrelated.
+    selection = fcgui.Selection.getSelectionEx('', 0)
     if len(selection) != 1:
         report_error(error)
         return None
     entry = selection[0]
     sub_names = entry.SubElementNames
-    if len(sub_names) == 1 and sub_names[0].startswith('Vertex'):
-        return entry.PickedPoints[0]
-    if len(sub_names) == 0 and not is_link(entry.Object):
-        return global_placement(entry.Object).Base
-    report_error(error)
-    return None
+    if len(sub_names) == 1 and sub_names[0].rpartition('.')[2].startswith('Vertex'):
+        return entry.PickedPoints[0]  # already global, 3D-view coordinates
+    if len(sub_names) == 0:
+        value = entry.Object
+    elif len(sub_names) == 1 and sub_names[0].endswith('.'):
+        value = (entry.Object, sub_names[0])  # whole sub-object picked via a path
+    else:
+        report_error(error)
+        return None
+    if is_link(xlink_object(value)):
+        report_error(error)
+        return None
+    return xlink_global_placement(value).Base
 
 
 class CollisionPrimitiveCommandBase:
